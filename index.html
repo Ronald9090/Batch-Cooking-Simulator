@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Freezer Fit - Simulador 70 Recetas</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#f0fdf4',
+                            500: '#10b981',
+                            600: '#059669',
+                            700: '#047857',
+                            800: '#065f46',
+                            900: '#064e3b',
+                        },
+                        ui: {
+                            slate: '#0f172a',
+                            indigo: '#4f46e5'
+                        }
+                    },
+                    animation: {
+                        'fade-in': 'fadeIn 0.3s ease-out',
+                        'slide-up': 'slideUp 0.4s ease-out',
+                    },
+                    keyframes: {
+                        fadeIn: { '0%': { opacity: '0' }, '100%': { opacity: '1' } },
+                        slideUp: { '0%': { opacity: '0', transform: 'translateY(12px)' }, '100%': { opacity: '1', transform: 'translateY(0)' } }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- React y Dependencias -->
+    <script type="importmap">
+    {
+        "imports": {
+            "react": "https://esm.sh/react@18.2.0",
+            "react-dom/client": "https://esm.sh/react-dom@18.2.0/client",
+            "lucide-react": "https://esm.sh/lucide-react@0.292.0?deps=react@18.2.0"
+        }
+    }
+    </script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <style>
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .sticky-footer-shadow { box-shadow: 0 -20px 40px -10px rgba(0, 0, 0, 0.15); }
+        .recipe-selected { border-color: #10b981; background-color: #f0fdf4; transform: translateY(-2px); }
+        .custom-scroll { scroll-behavior: smooth; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 antialiased p-0 sm:p-4 font-sans">
+    
+    <div id="root" class="w-full h-auto"></div>
+
+    <script type="text/babel" data-type="module">
+        import React, { useState, useEffect, useMemo } from 'react';
+        import { createRoot } from 'react-dom/client';
+        import { 
+            Users, Calendar, Plus, Minus, ShoppingCart, 
+            Box, CheckCircle2, ChevronRight, ArrowLeft, 
+            Package, Circle, ShoppingBag, Trash2, Utensils, 
+            Zap, Search, Beef, Bird, Fish, Soup, Salad, Carrot, Coffee, Flame
+        } from 'lucide-react';
+
+        // --- LAS 70 RECETAS DEL EBOOK FREEZER FIT ---
+        const ALL_RECIPES = [
+            // AVES (1-15)
+            { id: '1', name: 'Pechugas al Limón y Romero', category: 'Aves', emoji: '🍗', base_ingredients: [{ name: 'Pechuga de pollo', amount: 1, unit: 'unidad', category: 'Carnes' }, { name: 'Limón', amount: 1, unit: 'unidad', category: 'Vegetales' }] },
+            { id: '2', name: 'Pollo Teriyaki con Brócoli', category: 'Aves', emoji: '🍱', base_ingredients: [{ name: 'Pechuga de pollo', amount: 1, unit: 'unidad', category: 'Carnes' }, { name: 'Brócoli', amount: 1, unit: 'unidad', category: 'Vegetales' }] },
+            { id: '3', name: 'Fajitas de Pollo y Pimientos', category: 'Aves', emoji: '🌮', base_ingredients: [{ name: 'Pechuga de pollo', amount: 1, unit: 'unidad', category: 'Carnes' }, { name: 'Pimiento', amount: 1, unit: 'unidad', category: 'Vegetales' }] },
+            { id: '4', name: 'Pollo al Curry con Coco', category: 'Aves', emoji: '🥥', base_ingredients: [{ name: 'Pechuga de pollo', amount: 1, unit: 'unidad', category: 'Carnes' }, { name: 'Leche de coco', amount: 1, unit: 'lata', category: 'Despensa' }] },
+            { id: '5', name: 'Albóndigas de Pavo Fit', category: 'Aves', emoji: '🧆', base_ingredients: [{ name: 'Carne molida pavo', amount: 250, unit: 'peso', category: 'Carnes' }, { name: 'Salsa tomate', amount: 1, unit: 'frasco', category: 'Despensa' }] },
+            { id: '6', name: 'Pollo Caprese Rostizado', category: 'Aves', emoji: '🍅', base_ingredients: [{ name: 'Pechuga de pollo', amount: 1, unit: 'unidad', category: 'Carnes' }, { name: 'Tomate', amount: 1, unit: 'unidad', category: 'Vegetales' }] },
+            { id: '7', name: 'Muslos de Pollo a la Mostaza', category: 'Aves', emoji: '🍗', base_ingredients: [{ name: 'Muslo de pollo', amount: 2, unit: 'unidades', category: 'Carnes' }] },
+            { id: '8', name: 'Pollo con Champiñones y Ajo', category: 'Aves', emoji: '🍄', base_ingredients: [{ name: 'Pechuga de pollo', amount: 1, unit: 'unidad', category: 'Carnes' }, { name: 'Champiñones', amount: 1, unit: 'bolsa', category: 'Vegetales' }] },
+            { id: '9', name: 'Brochetas de Pavo y Piña', category: 'Aves', emoji: '🍢', base_ingredients: [{ name: 'Carne de pavo', amount: 250, unit: 'peso', category: 'Carnes' }, { name: 'Piña', amount: 1, unit: 'unidad', category: 'Vegetales' }] },
+            { id: '10', name: 'Nuggets de Pollo Caseros', category: 'Aves', emoji: '🍗', base_ingredients: [{ name: 'Pechuga molida', amount: 250, unit: 'peso', category: 'Carnes' }] },
+            { id: '11', name: 'Pollo con Naranja y Jengibre', category: 'Aves', emoji: '🍊', base_ingredients: [{ name: 'Pechuga de pollo', amount: 1, unit: 'unidad', category: 'Carnes' }] },
+            { id: '12', name: 'Pechugas Rellenas de Espinaca', category: 'Aves', emoji: '🥬', base_ingredients: [{ name: 'Pechuga de pollo', amount: 1, unit: 'unidad', category: 'Carnes' }, { name: 'Espinaca', amount: 1, unit: 'bolsa', category: 'Vegetales' }] },
+            { id: '13', name: 'Tiras de Pollo Crujientes', category: 'Aves', emoji: '🍗', base_ingredients: [{ name: 'Pollo', amount: 250, unit: 'peso', category: 'Carnes' }] },
+            { id: '14', name: 'Pollo al Horno Mediterráneo', category: 'Aves', emoji: '🌿', base_ingredients: [{ name: 'Pollo entero troceado', amount: 1, unit: 'unidad', category: 'Carnes' }] },
+            { id: '15', name: 'Guiso de Pollo y Vegetales', category: 'Aves', emoji: '🥘', base_ingredients: [{ name: 'Pollo', amount: 250, unit: 'peso', category: 'Carnes' }, { name: 'Mix vegetales', amount: 0.5, unit: 'libra', category: 'Vegetales' }] },
+
+            // CARNES (16-30)
+            { id: '16', name: 'Carne Mechada Tradicional', category: 'Carnes', emoji: '🥩', base_ingredients: [{ name: 'Carne para desmechar', amount: 250, unit: 'peso', category: 'Carnes' }, { name: 'Cebolla', amount: 1, unit: 'unidad', category: 'Vegetales' }] },
+            { id: '17', name: 'Hamburguesas de Res Pro', category: 'Carnes', emoji: '🍔', base_ingredients: [{ name: 'Carne molida', amount: 250, unit: 'peso', category: 'Carnes' }] },
+            { id: '18', name: 'Estofado de Res con Papas', category: 'Carnes', emoji: '🥘', base_ingredients: [{ name: 'Carne de res', amount: 250, unit: 'peso', category: 'Carnes' }, { name: 'Papa', amount: 2, unit: 'unidades', category: 'Vegetales' }] },
+            { id: '19', name: 'Lomo de Cerdo a las Hierbas', category: 'Carnes', emoji: '🥩', base_ingredients: [{ name: 'Lomo de cerdo', amount: 250, unit: 'peso', category: 'Carnes' }] },
+            { id: '20', name: 'Boloñesa de Res Casera', category: 'Carnes', emoji: '🍝', base_ingredients: [{ name: 'Carne molida', amount: 250, unit: 'peso', category: 'Carnes' }, { name: 'Salsa de tomate', amount: 1, unit: 'frasco', category: 'Despensa' }] },
+            { id: '21', name: 'Chuletas de Cerdo al Horno', category: 'Carnes', emoji: '🥩', base_ingredients: [{ name: 'Chuletas', amount: 2, unit: 'unidades', category: 'Carnes' }] },
+            { id: '22', name: 'Carne con Brócoli Oriental', category: 'Carnes', emoji: '🥦', base_ingredients: [{ name: 'Res en tiras', amount: 250, unit: 'peso', category: 'Carnes' }, { name: 'Brócoli', amount: 1, unit: 'unidad', category: 'Vegetales' }] },
+            { id: '23', name: 'Albóndigas de Res en Salsa', category: 'Carnes', emoji: '🧆', base_ingredients: [{ name: 'Carne molida', amount: 250, unit: 'peso', category: 'Carnes' }, { name: 'Salsa tomate', amount: 1, unit: 'frasco', category: 'Despensa' }] },
+            { id: '24', name: 'Salteado de Res y Pimientos', category: 'Carnes', emoji: '🫑', base_ingredients: [{ name: 'Carne de res', amount: 250, unit: 'peso', category: 'Carnes' }, { name: 'Pimiento', amount: 1, unit: 'unidad', category: 'Vegetales' }] },
+            { id: '25', name: 'Costillas de Cerdo BBQ Fit', category: 'Carnes', emoji: '🍖', base_ingredients: [{ name: 'Costillas', amount: 500, unit: 'peso', category: 'Carnes' }] },
+            { id: '26', name: 'Lasaña de Res y Calabacín', category: 'Carnes', emoji: '🍽️', base_ingredients: [{ name: 'Carne molida', amount: 250, unit: 'peso', category: 'Carnes' }, { name: 'Zucchini', amount: 1, unit: 'unidad', category: 'Vegetales' }] },
+            { id: '27', name: 'Chili de Res y Frijoles', category: 'Carnes', emoji: '🍲', base_ingredients: [{ name: 'Carne molida', amount: 250, unit: 'peso', category: 'Carnes' }, { name: 'Frijoles negros', amount: 1, unit: 'lata', category: 'Despensa' }] },
+            { id: '28', name: 'Carne Molida para Tacos', category: 'Carnes', emoji: '🌮', base_ingredients: [{ name: 'Res molida', amount: 250, unit: 'peso', category: 'Carnes' }] },
+            { id: '29', name: 'Lomo de Cerdo con Manzana', category: 'Carnes', emoji: '🍎', base_ingredients: [{ name: 'Lomo cerdo', amount: 250, unit: 'peso', category: 'Carnes' }, { name: 'Manzana', amount: 1, unit: 'unidad', category: 'Vegetales' }] },
+            { id: '30', name: 'Carne en Salsa de Champiñones', category: 'Carnes', emoji: '🍄', base_ingredients: [{ name: 'Res', amount: 250, unit: 'peso', category: 'Carnes' }, { name: 'Champiñones', amount: 1, unit: 'bolsa', category: 'Vegetales' }] },
+
+            // PESCADOS (31-40)
+            { id: '31', name: 'Salmón con Costra de Hierbas', category: 'Pescados', emoji: '🐟', base_ingredients: [{ name: 'Filete salmón', amount: 1, unit: 'unidad', category: 'Carnes' }] },
+            { id: '32', name: 'Pescado Blanco al Limón', category: 'Pescados', emoji: '🐟', base_ingredients: [{ name: 'Filete pescado', amount: 1, unit: 'unidad', category: 'Carnes' }] },
+            { id: '33', name: 'Hamburguesas de Atún Fit', category: 'Pescados', emoji: '🍔', base_ingredients: [{ name: 'Atún', amount: 2, unit: 'latas', category: 'Carnes' }] },
+            { id: '34', name: 'Bacalao con Vegetales', category: 'Pescados', emoji: '🐟', base_ingredients: [{ name: 'Filete bacalao', amount: 1, unit: 'unidad', category: 'Carnes' }] },
+            { id: '35', name: 'Brochetas de Camarón y Ajo', category: 'Pescados', emoji: '🍤', base_ingredients: [{ name: 'Camarones', amount: 1, unit: 'bolsa', category: 'Carnes' }] },
+            { id: '36', name: 'Trucha al Horno con Romero', category: 'Pescados', emoji: '🐟', base_ingredients: [{ name: 'Filete trucha', amount: 1, unit: 'unidad', category: 'Carnes' }] },
+            { id: '37', name: 'Salmón con Espárragos', category: 'Pescados', emoji: '🌿', base_ingredients: [{ name: 'Filete salmón', amount: 1, unit: 'unidad', category: 'Carnes' }, { name: 'Espárragos', amount: 1, unit: 'manojo', category: 'Vegetales' }] },
+            { id: '38', name: 'Medallones de Atún Sellado', category: 'Pescados', emoji: '🍣', base_ingredients: [{ name: 'Atún fresco', amount: 1, unit: 'unidad', category: 'Carnes' }] },
+            { id: '39', name: 'Pescado al Estilo Mediterráneo', category: 'Pescados', emoji: '🥗', base_ingredients: [{ name: 'Filete pescado', amount: 1, unit: 'unidad', category: 'Carnes' }] },
+            { id: '40', name: 'Langostinos al Ajillo', category: 'Pescados', emoji: '🍤', base_ingredients: [{ name: 'Langostinos', amount: 1, unit: 'bolsa', category: 'Carnes' }] },
+
+            // SOPAS Y CREMAS (41-55)
+            { id: '41', name: 'Crema de Zapallo y Jengibre', category: 'Sopas', emoji: '🥣', base_ingredients: [{ name: 'Zapallo/Auyama', amount: 1, unit: 'libra', category: 'Vegetales' }] },
+            { id: '42', name: 'Sopa de Lentejas Especial', category: 'Sopas', emoji: '🍲', base_ingredients: [{ name: 'Lentejas secas', amount: 0.5, unit: 'libra', category: 'Despensa' }] },
+            { id: '43', name: 'Crema de Brócoli y Queso', category: 'Sopas', emoji: '🥦', base_ingredients: [{ name: 'Brócoli', amount: 1, unit: 'libra', category: 'Vegetales' }] },
+            { id: '44', name: 'Sopa de Frijoles Negros', category: 'Sopas', emoji: '🥣', base_ingredients: [{ name: 'Frijoles', amount: 1, unit: 'lata', category: 'Despensa' }] },
+            { id: '45', name: 'Crema de Espinaca Intensa', category: 'Sopas', emoji: '🥬', base_ingredients: [{ name: 'Espinaca', amount: 1, unit: 'bolsa', category: 'Vegetales' }] },
+            { id: '46', name: 'Sopa de Verduras del Huerto', category: 'Sopas', emoji: '🍲', base_ingredients: [{ name: 'Mix vegetales', amount: 1, unit: 'libra', category: 'Vegetales' }] },
+            { id: '47', name: 'Crema de Zanahoria y Comino', category: 'Sopas', emoji: '🥕', base_ingredients: [{ name: 'Zanahoria', amount: 1, unit: 'libra', category: 'Vegetales' }] },
+            { id: '48', name: 'Sopa de Pollo y Fideos Fit', category: 'Sopas', emoji: '🍲', base_ingredients: [{ name: 'Pechuga pollo', amount: 0.5, unit: 'unidad', category: 'Carnes' }] },
+            { id: '49', name: 'Crema de Champiñones Real', category: 'Sopas', emoji: '🍄', base_ingredients: [{ name: 'Champiñones', amount: 1, unit: 'bolsa', category: 'Vegetales' }] },
+            { id: '50', name: 'Sopa de Cebolla Tradicional', category: 'Sopas', emoji: '🧅', base_ingredients: [{ name: 'Cebolla', amount: 2, unit: 'unidades', category: 'Vegetales' }] },
+            { id: '51', name: 'Crema de Coliflor y Ajo', category: 'Sopas', emoji: '🥦', base_ingredients: [{ name: 'Coliflor', amount: 1, unit: 'unidad', category: 'Vegetales' }] },
+            { id: '52', name: 'Sopa de Garbanzos y Espinaca', category: 'Sopas', emoji: '🍲', base_ingredients: [{ name: 'Garbanzos', amount: 1, unit: 'lata', category: 'Despensa' }] },
+            { id: '53', name: 'Crema de Arvejas Suave', category: 'Sopas', emoji: '🥣', base_ingredients: [{ name: 'Arvejas', amount: 0.5, unit: 'libra', category: 'Vegetales' }] },
+            { id: '54', name: 'Caldo de Huesos Nutritivo', category: 'Sopas', emoji: '🦴', base_ingredients: [{ name: 'Huesos de res/pollo', amount: 1, unit: 'libra', category: 'Carnes' }] },
+            { id: '55', name: 'Gazpacho Fresco de Verano', category: 'Sopas', emoji: '🍅', base_ingredients: [{ name: 'Tomate', amount: 5, unit: 'unidades', category: 'Vegetales' }] },
+
+            // VEGETALES Y LADOS (56-65)
+            { id: '56', name: 'Arroz de Coliflor Listo', category: 'Vegetales', emoji: '🍚', base_ingredients: [{ name: 'Coliflor', amount: 1, unit: 'unidad', category: 'Vegetales' }] },
+            { id: '57', name: 'Puré de Batata con Nuez', category: 'Vegetales', emoji: '🍠', base_ingredients: [{ name: 'Batata', amount: 1, unit: 'libra', category: 'Vegetales' }] },
+            { id: '58', name: 'Ratatouille al Horno Pro', category: 'Vegetales', emoji: '🥘', base_ingredients: [{ name: 'Zucchini', amount: 1, unit: 'unidad', category: 'Vegetales' }, { name: 'Berenjena', amount: 1, unit: 'unidad', category: 'Vegetales' }] },
+            { id: '59', name: 'Mix de Vegetales Blanqueados', category: 'Vegetales', emoji: '🥦', base_ingredients: [{ name: 'Mix vegetal', amount: 1, unit: 'libra', category: 'Vegetales' }] },
+            { id: '60', name: 'Pimientos Asados Dulces', category: 'Vegetales', emoji: '🫑', base_ingredients: [{ name: 'Pimiento', amount: 2, unit: 'unidades', category: 'Vegetales' }] },
+            { id: '61', name: 'Garbanzos Horneados Crujientes', category: 'Vegetales', emoji: '🧆', base_ingredients: [{ name: 'Garbanzos', amount: 1, unit: 'frasco', category: 'Despensa' }] },
+            { id: '62', name: 'Puré de Zapallo con Ajo', category: 'Vegetales', emoji: '🎃', base_ingredients: [{ name: 'Zapallo', amount: 1, unit: 'libra', category: 'Vegetales' }] },
+            { id: '63', name: 'Espaguetis de Calabacín', category: 'Vegetales', emoji: '🍝', base_ingredients: [{ name: 'Zucchini', amount: 1, unit: 'unidad', category: 'Vegetales' }] },
+            { id: '64', name: 'Espinacas Salteadas con Ajo', category: 'Vegetales', emoji: '🥬', base_ingredients: [{ name: 'Espinaca', amount: 1, unit: 'bolsa', category: 'Vegetales' }] },
+            { id: '65', name: 'Papa al Horno en Gajos', category: 'Vegetales', emoji: '🥔', base_ingredients: [{ name: 'Papa', amount: 2, unit: 'unidades', category: 'Vegetales' }] },
+
+            // DESAYUNOS Y SALSAS (66-70)
+            { id: '66', name: 'Muffins de Huevo y Pollo', category: 'Varios', emoji: '🧁', base_ingredients: [{ name: 'Huevos', amount: 4, unit: 'unidades', category: 'Despensa' }] },
+            { id: '67', name: 'Pancakes de Avena y Banano', category: 'Varios', emoji: '🥞', base_ingredients: [{ name: 'Banano', amount: 2, unit: 'unidades', category: 'Vegetales' }, { name: 'Avena', amount: 0.5, unit: 'libra', category: 'Despensa' }] },
+            { id: '68', name: 'Salsa Pesto de Albahaca', category: 'Varios', emoji: '🌿', base_ingredients: [{ name: 'Albahaca', amount: 1, unit: 'manojo', category: 'Vegetales' }, { name: 'Aceite oliva', amount: 1, unit: 'frasco', category: 'Despensa' }] },
+            { id: '69', name: 'Hummus de Garbanzo Pro', category: 'Varios', emoji: '🥙', base_ingredients: [{ name: 'Garbanzos', amount: 1, unit: 'frasco', category: 'Despensa' }] },
+            { id: '70', name: 'Crema de Ajo Multiusos', category: 'Varios', emoji: '🧄', base_ingredients: [{ name: 'Ajo', amount: 2, unit: 'unidades', category: 'Vegetales' }] }
+        ];
+
+        const CATEGORY_LIST = ['Todas', 'Aves', 'Carnes', 'Pescados', 'Sopas', 'Vegetales', 'Varios'];
+
+        // --- LÓGICA DE CANTIDADES HUMANAS ---
+        const formatHumanQuantity = (amount, unit) => {
+            // Unidades físicas que se compran enteras
+            if (['unidad', 'frasco', 'bote', 'lata', 'bolsa', 'manojo', 'barra', 'unidades', 'tazas', 'latas', 'diente'].includes(unit)) {
+                const total = Math.ceil(amount);
+                const baseUnit = unit.replace('unidades', 'unidad').replace('latas', 'lata');
+                return { val: total, unit: total > 1 ? (baseUnit.endsWith('s') ? baseUnit : baseUnit + 'es') : baseUnit };
+            }
+            
+            // Carnes por Peso (Fracciones de Kilo)
+            if (unit === 'peso') {
+                if (amount <= 250) return { val: "1/4", unit: "de Kilo" };
+                if (amount <= 500) return { val: "Medio", unit: "Kilo" };
+                if (amount <= 750) return { val: "3/4", unit: "de Kilo" };
+                if (amount <= 1000) return { val: "1", unit: "Kilo" };
+                // Para cantidades mayores, redondear al cuarto de kilo más cercano
+                const rawKilos = amount / 1000;
+                const roundedKilos = Math.ceil(rawKilos * 4) / 4;
+                if (roundedKilos % 1 === 0) return { val: Math.floor(roundedKilos), unit: "Kilos" };
+                const entero = Math.floor(roundedKilos);
+                const fraccion = roundedKilos - entero;
+                const txtFraccion = fraccion === 0.5 ? " y medio" : fraccion === 0.25 ? " y cuarto" : " y 3/4";
+                return { val: entero > 0 ? entero + txtFraccion : txtFraccion.replace(" y ", ""), unit: "Kilos" };
+            }
+
+            // Vegetales por Libra
+            if (unit === 'libra') {
+                if (amount <= 0.5) return { val: "Media", unit: "Libra" };
+                if (amount <= 1) return { val: "1", unit: "Libra" };
+                const lbs = Math.ceil(amount * 2) / 2;
+                return { val: lbs % 1 === 0 ? lbs : Math.floor(lbs) + " y media", unit: "Libras" };
+            }
+
+            return { val: Math.ceil(amount), unit };
+        };
+
+        // --- COMPONENTE APP ---
+        function App() {
+            const [step, setStep] = useState(1);
+            const [people, setPeople] = useState(1);
+            const [days, setDays] = useState(5);
+            const [plan, setPlan] = useState({});
+            const [searchTerm, setSearchTerm] = useState('');
+            const [activeCategory, setActiveCategory] = useState('Todas');
+            const [checkedItems, setCheckedItems] = useState([]);
+
+            const targetPortions = people * days;
+            const currentPortions = Object.values(plan).reduce((a, b) => a + b, 0);
+            const progress = Math.min(100, (currentPortions / targetPortions) * 100);
+
+            // Persistencia
+            useEffect(() => {
+                const saved = localStorage.getItem('ff_pro_v70_final');
+                if (saved) {
+                    try {
+                        const p = JSON.parse(saved);
+                        if (p.people) setPeople(p.people);
+                        if (p.days) setDays(p.days);
+                        if (p.plan) setPlan(p.plan);
+                    } catch(e) {}
+                }
+            }, []);
+
+            useEffect(() => {
+                localStorage.setItem('ff_pro_v70_final', JSON.stringify({ people, days, plan }));
+            }, [people, days, plan]);
+
+            const updatePlan = (id, delta) => {
+                setPlan(prev => ({
+                    ...prev,
+                    [id]: Math.max(0, (prev[id] || 0) + delta)
+                }));
+            };
+
+            const filteredRecipes = useMemo(() => {
+                return ALL_RECIPES.filter(r => {
+                    const matchSearch = r.name.toLowerCase().includes(searchTerm.toLowerCase());
+                    const matchCat = activeCategory === 'Todas' || r.category === activeCategory;
+                    return matchSearch && matchCat;
+                });
+            }, [searchTerm, activeCategory]);
+
+            const shoppingList = useMemo(() => {
+                const raw = {};
+                Object.entries(plan).forEach(([id, portions]) => {
+                    if (portions <= 0) return;
+                    const r = ALL_RECIPES.find(x => x.id === id);
+                    if (!r) return;
+                    r.base_ingredients.forEach(ing => {
+                        const key = `${ing.category}|${ing.name}|${ing.unit}`;
+                        if (!raw[key]) raw[key] = { ...ing, total: 0 };
+                        raw[key].total += (ing.amount * portions);
+                    });
+                });
+
+                const grouped = {};
+                Object.values(raw).forEach(i => {
+                    if (!grouped[i.category]) grouped[i.category] = [];
+                    const f = formatHumanQuantity(i.total, i.unit);
+                    grouped[i.category].push({ name: i.name, val: f.val, unit: f.unit, id: `${i.category}-${i.name}` });
+                });
+                return grouped;
+            }, [plan]);
+
+            const containers = useMemo(() => {
+                let ind = 0, grd = 0;
+                Object.entries(plan).forEach(([id, p]) => {
+                    const r = ALL_RECIPES.find(x => x.id === id);
+                    if (!r || p <= 0) return;
+                    if (r.category === 'Sopas') grd += Math.ceil(p / 2);
+                    else ind += p;
+                });
+                return { ind, grd };
+            }, [plan]);
+
+            return (
+                <div className="max-w-md w-full mx-auto bg-white rounded-[2rem] sm:rounded-[3rem] shadow-2xl overflow-hidden border border-slate-200 font-sans relative">
+                    
+                    {/* Header Premium */}
+                    <div className="bg-gradient-to-br from-brand-700 via-brand-600 to-emerald-800 p-8 text-white relative overflow-hidden">
+                        <div className="absolute top-0 right-0 opacity-10 -mr-12 -mt-12"><Bird size={180} /></div>
+                        <div className="relative z-10 text-center">
+                            <div className="bg-white/20 w-16 h-16 rounded-2xl backdrop-blur-md mx-auto mb-4 flex items-center justify-center border border-white/30 shadow-inner">
+                                <Utensils size={32} />
+                            </div>
+                            <h1 className="text-2xl font-black uppercase tracking-tight leading-none mb-1">Freezer Fit</h1>
+                            <p className="text-brand-100/70 text-[10px] font-bold uppercase tracking-[0.3em]">Planificador Pro 70 Recetas</p>
+                        </div>
+                    </div>
+
+                    <div className="bg-slate-50 min-h-[460px]">
+                        
+                        {/* STEP 1: CONFIG */}
+                        {step === 1 && (
+                            <div className="p-8 animate-fade-in space-y-8">
+                                <div className="text-center">
+                                    <h2 className="text-xl font-black text-slate-800 uppercase tracking-tight">Tu Objetivo</h2>
+                                    <p className="text-slate-500 text-sm mt-1">Ajusta tu logística semanal.</p>
+                                </div>
+                                <div className="space-y-4">
+                                    <div className="bg-white p-6 rounded-3xl border border-slate-200 flex justify-between items-center shadow-sm">
+                                        <div className="flex flex-col"><span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Capacidad</span><span className="text-slate-700 font-bold">Comensales</span></div>
+                                        <div className="flex items-center gap-5">
+                                            <button onClick={() => setPeople(Math.max(1, people - 1))} className="w-10 h-10 rounded-2xl bg-slate-100 flex items-center justify-center transition-transform active:scale-90"><Minus size={18}/></button>
+                                            <span className="text-2xl font-black text-brand-600 w-6 text-center">{people}</span>
+                                            <button onClick={() => setPeople(people + 1)} className="w-10 h-10 rounded-2xl bg-slate-100 flex items-center justify-center transition-transform active:scale-90"><Plus size={18}/></button>
+                                        </div>
+                                    </div>
+                                    <div className="bg-white p-6 rounded-3xl border border-slate-200 flex justify-between items-center shadow-sm">
+                                        <div className="flex flex-col"><span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Tiempo</span><span className="text-slate-700 font-bold">Días de Menú</span></div>
+                                        <div className="flex items-center gap-5">
+                                            <button onClick={() => setDays(Math.max(1, days - 1))} className="w-10 h-10 rounded-2xl bg-slate-100 flex items-center justify-center transition-transform active:scale-90"><Minus size={18}/></button>
+                                            <span className="text-2xl font-black text-brand-600 w-6 text-center">{days}</span>
+                                            <button onClick={() => setDays(Math.min(7, days + 1))} className="w-10 h-10 rounded-2xl bg-slate-100 flex items-center justify-center transition-transform active:scale-90"><Plus size={18}/></button>
+                                        </div>
+                                    </div>
+                                    <div className="bg-slate-900 text-white p-6 rounded-3xl flex items-center justify-between shadow-xl ring-4 ring-brand-500/10">
+                                        <span className="font-bold text-sm">Platos semanales:</span>
+                                        <span className="text-4xl font-black text-brand-400 tracking-tighter">{targetPortions}</span>
+                                    </div>
+                                </div>
+                                <button onClick={() => setStep(2)} className="w-full bg-brand-600 hover:bg-brand-700 text-white py-5 rounded-[2rem] font-black text-sm uppercase tracking-widest shadow-xl transition-all active:scale-95 flex items-center justify-center gap-3">
+                                    Diseñar Menú <ChevronRight size={18} />
+                                </button>
+                            </div>
+                        )}
+
+                        {/* STEP 2: RECETARIO */}
+                        {step === 2 && (
+                            <div className="animate-fade-in flex flex-col h-[600px]">
+                                <div className="p-6 bg-white border-b border-slate-100 sticky top-0 z-30 shadow-sm">
+                                    <div className="flex justify-between items-center mb-4">
+                                        <button onClick={() => setStep(1)} className="text-slate-400 font-black text-[10px] uppercase tracking-widest flex items-center gap-1"><ArrowLeft size={16}/> Atrás</button>
+                                        <h2 className="font-black text-slate-800 text-xs uppercase tracking-[0.2em]">Recetario</h2>
+                                        <div className="w-10"></div>
+                                    </div>
+                                    <div className="relative mb-4">
+                                        <Search className="absolute left-3 top-2.5 text-slate-400" size={18} />
+                                        <input type="text" placeholder="Buscar plato..." className="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-brand-500 outline-none transition-all" value={searchTerm} onChange={e => setSearchTerm(e.target.value)} />
+                                    </div>
+                                    <div className="flex gap-2 overflow-x-auto no-scrollbar pb-2 custom-scroll">
+                                        {CATEGORY_LIST.map(cat => (
+                                            <button key={cat} onClick={() => setActiveCategory(cat)} className={`px-4 py-1.5 rounded-full text-[10px] font-black uppercase tracking-wider whitespace-nowrap transition-all border ${activeCategory === cat ? 'bg-brand-600 text-white border-brand-600 shadow-md' : 'bg-white text-slate-400 border-slate-100'}`}>{cat}</button>
+                                        ))}
+                                    </div>
+                                </div>
+
+                                <div className="flex-1 overflow-y-auto p-4 space-y-4 pb-48 no-scrollbar">
+                                    {filteredRecipes.length > 0 ? filteredRecipes.map(r => (
+                                        <div key={r.id} className={`bg-white p-5 rounded-[2.5rem] border-2 transition-all duration-300 ${plan[r.id] > 0 ? 'recipe-selected border-brand-500' : 'border-transparent shadow-sm'}`}>
+                                            <div className="flex gap-5 items-center">
+                                                <div className="text-4xl shrink-0 bg-slate-50 w-16 h-16 rounded-3xl flex items-center justify-center shadow-inner">{r.emoji}</div>
+                                                <div className="flex-1 min-w-0">
+                                                    <h3 className="font-bold text-slate-800 text-sm leading-tight truncate mb-3">{r.name}</h3>
+                                                    <div className="flex items-center justify-between">
+                                                        <div className="flex items-center bg-slate-100 rounded-2xl p-1 shadow-inner ring-1 ring-slate-200/50">
+                                                            <button onClick={() => updatePlan(r.id, -1)} className="w-8 h-8 flex items-center justify-center text-slate-400 hover:text-rose-500"><Minus size={14}/></button>
+                                                            <span className="w-8 text-center font-black text-slate-800 text-sm">{plan[r.id] || 0}</span>
+                                                            <button onClick={() => updatePlan(r.id, 1)} className="w-8 h-8 bg-white shadow-sm rounded-xl flex items-center justify-center text-brand-600 active:scale-90"><Plus size={14}/></button>
+                                                        </div>
+                                                        <span className="text-[9px] text-slate-400 font-black uppercase tracking-tighter">{r.category}</span>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    )) : <div className="text-center py-20 text-slate-300 font-black uppercase tracking-widest">Sin resultados</div>}
+                                </div>
+
+                                <div className="fixed bottom-0 left-0 right-0 max-w-md mx-auto bg-white/95 backdrop-blur-lg border-t border-slate-100 p-6 sticky-footer-shadow z-40 rounded-t-[3rem]">
+                                    <div className="flex justify-between items-end mb-4 px-4">
+                                        <div className="flex flex-col"><span className="text-[10px] font-black text-slate-400 uppercase tracking-widest leading-none mb-1">Plan de Porciones</span><span className={`text-2xl font-black ${currentPortions >= targetPortions ? 'text-brand-600' : 'text-slate-800'}`}>{currentPortions} <span className="text-slate-300 text-lg">/ {targetPortions}</span></span></div>
+                                        <div className="flex gap-1 mb-2">
+                                            {[...Array(5)].map((_, i) => <div key={i} className={`h-1.5 w-6 rounded-full transition-all duration-500 ${progress > (i * 20) ? 'bg-brand-500' : 'bg-slate-200'}`}></div>)}
+                                        </div>
+                                    </div>
+                                    <button onClick={() => setStep(3)} disabled={currentPortions === 0} className={`w-full py-5 rounded-[2rem] font-black text-sm uppercase tracking-[0.2em] shadow-2xl transition-all flex items-center justify-center gap-3 ${currentPortions > 0 ? 'bg-slate-900 text-white active:scale-95 shadow-brand-500/20' : 'bg-slate-200 text-slate-400 cursor-not-allowed'}`}>
+                                        <ShoppingCart size={18} /> Ver Lista Inteligente
+                                    </button>
+                                </div>
+                            </div>
+                        )}
+
+                        {/* STEP 3: LISTA COMPRAS */}
+                        {step === 3 && (
+                            <div className="animate-slide-up flex flex-col">
+                                <div className="p-6 bg-white border-b border-slate-100 flex justify-between items-center sticky top-0 z-30 shadow-sm">
+                                    <button onClick={() => setStep(2)} className="text-slate-400 hover:text-slate-600"><ArrowLeft size={20}/></button>
+                                    <h2 className="font-black text-slate-800 text-[10px] uppercase tracking-[0.2em]">Tu Lista Real</h2>
+                                    <button onClick={() => { if(confirm('¿Reiniciar plan?')) { setPlan({}); setStep(1); } }} className="text-rose-400 hover:bg-rose-50 p-2 rounded-xl"><Trash2 size={18}/></button>
+                                </div>
+
+                                <div className="p-6 space-y-8 pb-16">
+                                    <div className="bg-slate-900 p-6 rounded-[2.5rem] text-white shadow-2xl relative overflow-hidden border border-white/5">
+                                        <div className="absolute right-0 bottom-0 opacity-10 -mb-5 -mr-5"><Package size={120} /></div>
+                                        <h3 className="text-[10px] font-black uppercase tracking-widest text-slate-500 mb-6 flex items-center gap-2"><Zap size={14} className="text-brand-500" /> Logística de Envases</h3>
+                                        <div className="grid grid-cols-2 gap-4">
+                                            <div className="bg-white/5 border border-white/10 p-5 rounded-[2rem] text-center backdrop-blur-md">
+                                                <div className="text-3xl font-black text-brand-400 leading-none">{containers.ind}</div>
+                                                <div className="text-[9px] font-bold text-slate-400 uppercase mt-2">Individuales</div>
+                                            </div>
+                                            <div className="bg-white/5 border border-white/10 p-5 rounded-[2rem] text-center backdrop-blur-md">
+                                                <div className="text-3xl font-black text-indigo-400 leading-none">{containers.grd}</div>
+                                                <div className="text-[9px] font-bold text-slate-400 uppercase mt-2">Grandes</div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div className="space-y-6">
+                                        {Object.entries(shoppingList).map(([cat, items]) => (
+                                            <div key={cat} className="space-y-3">
+                                                <h4 className="font-black text-slate-700 text-[11px] uppercase tracking-[0.2em] px-3">{cat}</h4>
+                                                <div className="bg-white rounded-[2.5rem] border border-slate-200/50 shadow-sm overflow-hidden divide-y divide-slate-50">
+                                                    {items.map(i => {
+                                                        const isChecked = checkedItems.includes(i.id);
+                                                        return (
+                                                            <div key={i.id} onClick={() => setCheckedItems(prev => prev.includes(i.id) ? prev.filter(x => x !== i.id) : [...prev, i.id])} className={`px-7 py-6 flex items-center justify-between cursor-pointer transition-all duration-300 ${isChecked ? 'bg-slate-50/80 opacity-60' : 'bg-white hover:bg-slate-50'}`}>
+                                                                <div className="flex items-center gap-4">
+                                                                    <div className={`transition-all duration-500 ${isChecked ? 'text-brand-500 scale-110' : 'text-slate-300'}`}>{isChecked ? <CheckCircle2 size={24} fill="currentColor" className="text-brand-500 fill-brand-100" /> : <Circle size={24} />}</div>
+                                                                    <span className={`text-[15px] font-bold transition-all duration-300 ${isChecked ? 'line-through text-slate-400' : 'text-slate-800'}`}>{i.name}</span>
+                                                                </div>
+                                                                <div className="flex flex-col items-end shrink-0">
+                                                                    <span className={`text-lg font-black leading-none ${isChecked ? 'text-slate-400' : 'text-brand-600'}`}>{i.val}</span>
+                                                                    <span className="text-[9px] font-black text-slate-400 uppercase tracking-tighter mt-1">{i.unit}</span>
+                                                                </div>
+                                                            </div>
+                                                        );
+                                                    })}
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                    
+                    <div className="bg-slate-900 p-8 text-[10px] text-center font-black text-slate-500 uppercase tracking-[0.5em] border-t border-white/5">
+                        FREEZER FIT &bull; 2024
+                    </div>
+                </div>
+            );
+        };
+
+        const container = document.getElementById('root');
+        if (container) {
+            const root = createRoot(container);
+            root.render(<App />);
+        }
+    </script>
+</body>
+</html>
